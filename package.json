@@ -1,0 +1,10 @@
+{
+  "name": "hitcheck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "히트체크 - GMG 유튜브 홍보 성과 분석 앱 (수업용)",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>히트체크 · 유튜브 홍보 성과</title>
+<meta name="description" content="아이돌 유튜브 홍보 영상의 참여율을 계산하고 순위로 비교하는 수업용 앱">
+<meta name="theme-color" content="#FAF8F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="히트체크">
+<!--
+  히트체크: 이 파일 하나로 동작하는 앱이에요. (Vercel, GitHub Pages, 또는 그냥 파일로 열어도 돼요)
+  - 영상 숫자는 직접 입력하거나, 예시 링크(https://youtu.be/emCMAIUkHGg)로 분석해 볼 수 있어요.
+  - 링크 자동 분석을 쓰려면 같은 저장소에 api/youtube.js를 넣고 Vercel 환경 변수 YOUTUBE_API_KEY를 설정하세요.
+    그 파일이 없으면 앱이 알아서 숫자 직접 입력 칸을 보여 줘요.
+-->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%2300D68F'/%3E%3Crect x='112' y='276' width='64' height='124' rx='16' fill='%230B0F0E'/%3E%3Crect x='224' y='196' width='64' height='204' rx='16' fill='%230B0F0E'/%3E%3Crect x='336' y='112' width='64' height='288' rx='16' fill='%230B0F0E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --surface: #FAF8F3; --surface-raised: #FFFFFF; --ink: #0B0F0E; --ink-muted: #4F5A55;
+  --line: #DCE3DF; --control-border: #7D8A84; --placeholder: #7C8A84; --track: #EEF0EC;
+  --green: #00D68F; --green-text: #00754B; --green-soft: #D6F7EA;
+  --pink: #FF6FA5; --pink-text: #B0245C; --red: #C62B22;
+  --silver: #C9D3CE; --silver-deep: #7C8A84; --on-accent: #0B0F0E;
+  --c-behind: #00D68F; --c-dance: #FF6FA5; --c-perf: #7C8A84; --c-mv: #3F4945; --c-member: #0B0F0E;
+  --c-vlog: #B0245C; --c-etc: #C9D3CE;
+  --shadow-card: 0 1px 2px rgba(11,15,14,0.06), 0 4px 16px rgba(11,15,14,0.06);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --radius-sm: 8px; --radius-md: 14px; --radius-lg: 20px; --radius-pill: 999px;
+  --nav-h: 64px;
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #000000; --surface-raised: #121615; --ink: #F5F7F5; --ink-muted: #C9D3CE;
+    --line: #232B28; --control-border: #5E6B66; --placeholder: #8A9792; --track: #1E2522;
+    --green-text: #00D68F; --green-soft: #0B2A1F; --pink-text: #FF6FA5; --red: #FF3B30;
+    --c-perf: #C9D3CE; --c-mv: #7C8A84; --c-member: #F5F7F5;
+    --c-vlog: #FFB3CF; --c-etc: #5E6B66;
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.5);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  font-family: var(--font-sans); font-size: 15px; line-height: 22px;
+  background: var(--surface); color: var(--ink);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* Layout */
+.app { max-width: 480px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; }
+.screen {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: calc(var(--space-8) + env(safe-area-inset-top)) calc(var(--space-4) + env(safe-area-inset-right)) calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--space-6)) calc(var(--space-4) + env(safe-area-inset-left));
+}
+@media (min-width: 520px) {
+  .app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+}
+
+/* Typography */
+.brand-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.brand { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--green-text); }
+.caption { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-muted); }
+h1.display { margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em; }
+h2.card-title { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; }
+.note { margin: 0; font-size: 12px; line-height: 17px; color: var(--ink-muted); }
+
+/* Card */
+.card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: var(--space-4); }
+.card-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.stat-value { font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.02em; margin-top: var(--space-1); }
+.stat-sub { margin-top: var(--space-1); }
+
+.top-card { background: var(--green-soft); border: 1px solid var(--green); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; align-items: center; gap: var(--space-3); }
+.top-medal { width: 44px; height: 44px; border-radius: 50%; background: var(--green); color: var(--on-accent); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: none; }
+.top-main { flex: 1; min-width: 0; }
+.top-title { font-size: 15px; line-height: 21px; font-weight: 700; overflow-wrap: anywhere; }
+.top-rate { font-size: 26px; line-height: 32px; font-weight: 800; color: var(--green-text); flex: none; }
+
+.find-card { background: var(--surface-raised); border: 1px solid var(--pink); border-radius: var(--radius-md); padding: 14px var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
+.find-label { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--pink-text); }
+.find-text { font-size: 15px; line-height: 22px; font-weight: 600; }
+
+/* Bars */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: flex; align-items: center; gap: var(--space-2); }
+.bar-label { width: 68px; flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-label.short { width: 52px; }
+.bar-track { flex: 1; height: 14px; background: var(--track); border-radius: var(--radius-pill); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: var(--radius-pill); }
+.bar-val { width: 48px; flex: none; text-align: right; font-size: 13px; font-weight: 700; }
+.bar-sub { width: 44px; flex: none; text-align: right; font-size: 12px; color: var(--ink-muted); }
+.link-more { align-self: flex-start; font-size: 13px; font-weight: 700; color: var(--green-text); padding: 6px 0; min-height: 32px; }
+
+/* Bottom nav */
+.tabbar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 10;
+  width: 100%; max-width: 480px;
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface-raised); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tabbar a { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.tabbar a[aria-current="page"] { color: var(--green-text); font-weight: 800; }
+.tabbar a[aria-current="page"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* Controls */
+.btn { height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--control-border); background: var(--surface-raised); color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); flex: none; }
+.btn-primary { background: var(--green); border-color: var(--green); color: var(--on-accent); font-weight: 800; }
+.btn-block { width: 100%; height: 52px; font-size: 16px; }
+.btn[disabled] { opacity: 0.6; cursor: progress; }
+.btn-text { background: none; border: 0; padding: 10px 0; font-size: 13px; font-weight: 700; color: var(--green-text); cursor: pointer; text-align: left; min-height: 44px; }
+.btn-text.muted { color: var(--ink-muted); font-weight: 600; }
+.btn-text.danger { color: var(--red); }
+.input {
+  height: 48px; width: 100%; min-width: 0; border: 1px solid var(--control-border); border-radius: var(--radius-md);
+  padding: 0 14px; background: var(--surface-raised); color: var(--ink);
+  font: inherit; font-size: 16px; /* 16px 미만이면 iOS가 확대해 버림 */
+}
+.input::placeholder { color: var(--placeholder); }
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.url-row { display: flex; gap: var(--space-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
+  height: 36px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--control-border);
+  background: var(--surface-raised); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.chip[aria-pressed="true"] .dot { background: var(--surface) !important; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+.alert { background: var(--surface-raised); border: 1px solid var(--red); border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; line-height: 19px; color: var(--red); }
+.info { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; line-height: 19px; color: var(--ink-muted); }
+.empty { background: var(--surface-raised); border: 1px dashed var(--control-border); border-radius: var(--radius-lg); padding: 28px var(--space-4); text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.empty-title { font-size: 15px; line-height: 22px; font-weight: 700; }
+
+/* Input screen */
+.head-back { display: flex; align-items: center; gap: var(--space-2); }
+.back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -12px; color: var(--ink); }
+.result { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: var(--shadow-card); }
+.result-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.tag { font-size: 12px; line-height: 16px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-sm); flex: none; }
+.tag-green { color: var(--green-text); background: var(--green-soft); }
+.tag-muted { color: var(--ink-muted); background: var(--surface); border: 1px solid var(--line); }
+.mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.mini { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mini-val { font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+.mini .input { height: 40px; font-size: 16px; padding: 0 8px; border-radius: var(--radius-sm); font-weight: 700; }
+.big-rate-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.big-rate { font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.02em; color: var(--green-text); }
+.badge { font-size: 13px; line-height: 18px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-sm); }
+.badge-up { background: var(--green-soft); color: var(--green-text); border: 1px solid var(--green-soft); }
+.badge-down { background: transparent; color: var(--red); border: 1px solid var(--line); }
+.formula b { color: var(--green-text); }
+
+/* Ranking */
+.rank-head { display: flex; justify-content: space-between; align-items: center; }
+.add-pill { height: 40px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--green); color: var(--on-accent); font-size: 13px; font-weight: 800; display: flex; align-items: center; }
+.seg { display: flex; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 4px; }
+.seg button { flex: 1; height: 40px; border: 0; border-radius: var(--radius-pill); font-size: 14px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink-muted); }
+.seg button[aria-pressed="true"] { background: var(--green); color: var(--on-accent); }
+.scroller { display: flex; gap: var(--space-2); overflow-x: auto; flex-wrap: nowrap; margin: 0 calc(-1 * var(--space-4)); padding: 2px var(--space-4); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.scroller::-webkit-scrollbar { display: none; }
+.divider { width: 1px; height: 24px; background: var(--line); flex: none; align-self: center; }
+.rank-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.rank-row {
+  width: 100%; text-align: left; cursor: pointer; display: flex; align-items: center; gap: var(--space-3);
+  padding: 10px var(--space-4); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.rank-row.top { background: var(--green-soft); border-color: var(--green); border-radius: var(--radius-lg); padding: 14px var(--space-4); }
+.rank-row.flash { animation: flash 1.6s ease-out 1; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--green); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .rank-row.flash { animation: none; outline: 2px solid var(--green); } }
+.medal { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex: none; color: var(--on-accent); }
+.medal-1 { background: var(--green); } .medal-2 { background: var(--pink); } .medal-3 { background: var(--silver); }
+.medal-n { background: transparent; color: var(--ink-muted); }
+.rank-main { flex: 1; min-width: 0; }
+.rank-name { font-weight: 600; font-size: 15px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-meta { font-size: 12px; line-height: 16px; color: var(--ink-muted); display: flex; align-items: center; gap: 4px; }
+.rank-val { text-align: right; flex: none; }
+.rank-main-val { font-size: 20px; line-height: 26px; font-weight: 800; }
+.rank-main-val.green { color: var(--green-text); }
+.new-tag { font-size: 11px; font-weight: 700; color: var(--pink-text); margin-left: 2px; }
+
+/* Sheet */
+dialog.sheet {
+  border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 480px; max-height: 85dvh;
+  background: var(--surface-raised); color: var(--ink); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+dialog.sheet::backdrop { background: rgba(11,15,14,0.45); }
+.sheet-body { padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--space-3); }
+.grabber { width: 40px; height: 4px; border-radius: 2px; background: var(--line); align-self: center; }
+.sheet-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.sheet-actions { display: flex; gap: var(--space-2); }
+.sheet-actions .btn { flex: 1; }
+.btn-danger { color: var(--red); border-color: var(--line); }
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); z-index: 20;
+  max-width: calc(100% - 32px); width: max-content; background: var(--ink); color: var(--surface);
+  padding: 10px 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <main id="view" tabindex="-1"></main>
+</div>
+<nav class="tabbar" aria-label="주요 화면">
+  <a href="#home" data-tab="home">홈</a>
+  <a href="#input" data-tab="input">+ 입력</a>
+  <a href="#ranking" data-tab="ranking">순위표</a>
+</nav>
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 상수와 기본 데이터 ---------- */
+  var TYPES = {
+    behind: { label: '비하인드', color: 'var(--c-behind)' },
+    dance: { label: '안무 영상', color: 'var(--c-dance)' },
+    perf: { label: '퍼포먼스', color: 'var(--c-perf)' },
+    mv: { label: '뮤직비디오', color: 'var(--c-mv)' },
+    vlog: { label: '브이로그', color: 'var(--c-vlog)' },
+    etc: { label: '기타', color: 'var(--c-etc)' },
+    member: { label: '멤버 필름', color: 'var(--c-member)' }
+  };
+  // 일반 영상 종류 (멤버 필름만 숏폼으로 따로 셈)
+  var REGULAR_TYPES = ['behind', 'dance', 'vlog', 'perf', 'mv', 'etc'];
+  var INPUT_TYPES = ['mv', 'perf', 'dance', 'behind', 'vlog', 'member', 'etc'];
+  var MEMBERS = ['강도윤', '서하진', '윤시우', '한예준', '문이안'];
+  var DATA_ASOF = '2026.12.18 10:30';
+  var STORE_KEY = 'hitcheck.videos.v1';
+
+  // [제목, 종류, 조회수, 좋아요, 댓글, 출연 멤버, 영상 ID, 공개일, 댓글 근삿값 여부]
+  var SEED = [
+    ['타이틀곡 MV 메이킹 필름', 'behind', 35829, 2870, 105, 'all', 'wTcAtokKsZU', '2026-11-11'],
+    ['타이틀곡 안무 연습 영상', 'dance', 106635, 8318, 281, 'all', 'DeEohcEXiK4', '2026-11-08'],
+    ['타이틀곡 MV 리액션', 'behind', 44323, 3407, 119, 'all'],
+    ['앨범 녹음 비하인드', 'behind', 72242, 5125, 228, 'all'],
+    ['후속곡 안무 연습 영상', 'dance', 139222, 9396, 283, 'all'],
+    ['안무 연습 비하인드', 'behind', 58039, 3643, 141, 'all'],
+    ['수록곡 무드 필름', 'perf', 834881, 16573, 647, 'all'],
+    ['후속곡 스페셜 퍼포먼스', 'perf', 3083131, 43914, 1100, 'all', null, null, true],
+    ['타이틀곡 스페셜 퍼포먼스', 'perf', 2335793, 14241, 439, 'all'],
+    ['타이틀곡 뮤직비디오', 'mv', 19518346, 97977, 5100, 'all', 'pdqij5LE7Hc', '2026-11-06', true],
+    ['강도윤 콘셉트 필름', 'member', 33645, 9947, 83, '강도윤'],
+    ['윤시우 콘셉트 필름', 'member', 30623, 8458, 64, '윤시우'],
+    ['서하진 콘셉트 필름', 'member', 33292, 9048, 84, '서하진'],
+    ['한예준 콘셉트 필름', 'member', 38269, 9764, 86, '한예준'],
+    ['문이안 콘셉트 필름', 'member', 45392, 10578, 114, '문이안']
+  ];
+
+  // API 키가 아직 없을 때 쓰는 예시 링크 숫자 (2026.12.18 기준 공개 수치)
+  var EXAMPLES = {
+    emCMAIUkHGg: { title: '활동 비하인드 #1', views: 31964, likes: 2223, comments: 91, pub: '2026-12-08' },
+    wTcAtokKsZU: { title: '타이틀곡 MV 메이킹 필름', views: 35829, likes: 2870, comments: 105, pub: '2026-11-11' },
+    DeEohcEXiK4: { title: '타이틀곡 안무 연습 영상', views: 106635, likes: 8318, comments: 281, pub: '2026-11-08' },
+    pdqij5LE7Hc: { title: '타이틀곡 뮤직비디오', views: 19518346, likes: 97977, comments: 5100, pub: '2026-11-06' }
+  };
+
+  function seedList() {
+    return SEED.map(function (d, i) {
+      return {
+        id: 'seed-' + (i + 1), title: d[0], type: d[1], views: d[2], likes: d[3], comments: d[4],
+        member: d[5] || 'all', vid: d[6] || null, pub: d[7] || null, approx: !!d[8], seed: true, addedAt: null
+      };
+    });
+  }
+
+  /* ---------- 저장 ---------- */
+  function loadVideos() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var v = JSON.parse(raw);
+        if (Array.isArray(v)) return v.filter(validVideo);
+      }
+    } catch (e) { /* 저장소를 못 쓰면 기본 데이터로 시작 */ }
+    return seedList();
+  }
+  function validVideo(v) {
+    return v && typeof v.title === 'string' && TYPES[v.type] && v.views > 0 && isFinite(v.likes) && isFinite(v.comments);
+  }
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(videos)); } catch (e) { toast('브라우저 저장소에 저장하지 못했어요.'); }
+  }
+
+  var videos = loadVideos();
+
+  /* ---------- 그룹 설정 (그룹 이름, 소속사, 멤버) ---------- */
+  var SETTINGS_KEY = 'hitcheck.settings.v1';
+  var MAX_MEMBERS = 20;
+  function defaultSettings() {
+    return { agency: 'SU엔터테인먼트', group: 'GO MONSTER GOT', short: 'GMG', members: MEMBERS.slice() };
+  }
+  function loadSettings() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+      if (s && typeof s.group === 'string' && s.group.trim() && Array.isArray(s.members)) {
+        return {
+          agency: String(s.agency || ''), group: s.group, short: String(s.short || ''),
+          members: s.members.filter(function (m) { return typeof m === 'string' && m.trim(); }).slice(0, MAX_MEMBERS)
+        };
+      }
+    } catch (e) { /* 기본값 사용 */ }
+    return defaultSettings();
+  }
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { toast('브라우저 저장소에 저장하지 못했어요.'); }
+  }
+  var settings = loadSettings();
+  function members() { return settings.members; }
+  function groupTitle() { return settings.short || settings.group; }
+  function groupLine() { return (settings.agency ? settings.agency + ' · ' : '') + settings.group; }
+
+  /* ---------- 계산과 표시 도우미 ---------- */
+  function rateOf(v) { return (v.likes + v.comments) / v.views * 100; }
+  function avgRate(list) {
+    if (!list.length) return null;
+    return list.reduce(function (s, v) { return s + rateOf(v); }, 0) / list.length;
+  }
+  function sumViews(list) { return list.reduce(function (s, v) { return s + v.views; }, 0); }
+  function isShort(v) { return v.type === 'member'; }
+  function regular() { return videos.filter(function (v) { return !isShort(v); }); }
+  function shorts() { return videos.filter(isShort); }
+  function pct(r) { return r === null || !isFinite(r) ? '-' : r.toFixed(1) + '%'; }
+  function comma(n) { return Number(n).toLocaleString('ko-KR'); }
+  function man(n) {
+    var m = n / 10000;
+    if (m >= 100) return Math.round(m).toLocaleString('ko-KR') + '만';
+    if (m >= 1) return (Math.round(m * 10) / 10) + '만';
+    return comma(n);
+  }
+  function dotDate(iso) { return iso ? String(iso).slice(0, 10).replace(/-/g, '.') : ''; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // 받침에 따라 조사 고르기 (이/가)
+  function josa(word, withBatchim, without) {
+    var c = String(word).trim().slice(-1).charCodeAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 ? withBatchim : without;
+    return without;
+  }
+  function memberLabel(m) { return m && m !== 'all' ? m : '전체 멤버'; }
+  function videoIdOf(url) {
+    var s = String(url).trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function parseNum(s) {
+    var n = Number(String(s).replace(/[,\s]/g, ''));
+    return isFinite(n) && n >= 0 ? Math.round(n) : null;
+  }
+  function uid() { return 'v-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  var view = document.getElementById('view');
+  var sheet = document.getElementById('sheet');
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+  }
+
+  // 기본(연습용) 데이터가 남아 있을 때만 출처 안내를 보여 준다
+  function hasSeed() { return videos.some(function (v) { return v.seed; }); }
+  function footer() {
+    return hasSeed()
+      ? '<p class="note">숫자: 실제 K-pop 그룹 공식 유튜브 영상 15개의 공개 수치(' + DATA_ASOF + ' 기준)를 연습용으로 사용 · SU엔터테인먼트, GMG, 멤버 이름은 수업용 설정이에요.</p>'
+      : '';
+  }
+
+  /* ---------- 홈 ---------- */
+  function renderHome() {
+    var reg = regular(), sh = shorts();
+    var regAvg = avgRate(reg), shAvg = avgRate(sh);
+    var byRate = reg.slice().sort(function (a, b) { return rateOf(b) - rateOf(a); });
+    var top = byRate[0];
+    var added = videos.filter(function (v) { return !v.seed; }).length;
+
+    var html = '<section class="screen" aria-labelledby="home-title">' +
+      '<div class="brand-row"><span class="brand">히트체크</span><button type="button" class="chip" data-action="settings">그룹 설정</button></div>' +
+      '<div><div class="caption">' + esc(groupLine()) + '</div>' +
+      '<h1 class="display" id="home-title">' + esc(groupTitle()) + ' 유튜브 홍보 성과</h1></div>' +
+      '<div class="stat-grid">' +
+        statCard('일반 영상 평균', pct(regAvg), reg.length ? reg.length + '개 · 조회 ' + man(sumViews(reg)) : '아직 없어요') +
+        statCard('숏폼 평균', pct(shAvg), sh.length ? '멤버 필름 ' + sh.length + '개 · 조회 ' + man(sumViews(sh)) : '아직 없어요') +
+      '</div>';
+
+    if (top) {
+      html += '<a class="top-card" href="#ranking" aria-label="일반 영상 참여율 1위 ' + esc(top.title) + ' ' + pct(rateOf(top)) + ', 순위표 보기">' +
+        '<span class="top-medal num" aria-hidden="true">1</span>' +
+        '<div class="top-main"><div class="label">일반 영상 참여율 1위 · ' + TYPES[top.type].label + '</div>' +
+        '<div class="top-title">' + esc(top.title) + '</div></div>' +
+        '<div class="top-rate num">' + pct(rateOf(top)) + '</div></a>';
+    }
+
+    var find = discovery(reg, byRate);
+    if (find) {
+      html += '<div class="find-card"><div class="find-label">발견</div><div class="find-text">' + find + '</div></div>';
+    }
+
+    // 종류별 평균
+    var typeRows = REGULAR_TYPES.map(function (t) {
+      var list = reg.filter(function (v) { return v.type === t; });
+      return { key: t, label: TYPES[t].label, color: TYPES[t].color, rate: avgRate(list), n: list.length };
+    }).filter(function (r) { return r.n > 0; }).sort(function (a, b) { return b.rate - a.rate; });
+    if (typeRows.length) {
+      var maxT = typeRows[0].rate || 1;
+      html += '<section class="card card-stack" aria-labelledby="type-title">' +
+        '<h2 class="card-title" id="type-title">일반 영상 · 종류별 평균 참여율</h2><div class="bars">' +
+        typeRows.map(function (r) {
+          return barRow(r.label, r.color, r.rate / maxT, pct(r.rate), null, false, r.label + ' ' + r.n + '개 평균 참여율 ' + pct(r.rate));
+        }).join('') +
+        '</div><a class="link-more" href="#ranking">전체 순위 보기 →</a></section>';
+    }
+
+    // 멤버별
+    var memRows = members().concat(extraMembers()).map(function (m) {
+      var list = sh.filter(function (v) { return v.member === m; });
+      return { name: m, rate: avgRate(list), views: sumViews(list), n: list.length };
+    }).filter(function (r) { return r.n > 0; }).sort(function (a, b) { return b.rate - a.rate; });
+    if (memRows.length) {
+      var maxM = memRows[0].rate || 1;
+      html += '<section class="card card-stack" aria-labelledby="mem-title">' +
+        '<h2 class="card-title" id="mem-title">숏폼 · 멤버별 콘셉트 필름 참여율</h2><div class="bars">' +
+        memRows.map(function (r) {
+          return barRow(r.name, 'var(--green)', r.rate / maxM, pct(r.rate), man(r.views), true, r.name + ' 참여율 ' + pct(r.rate) + ', 조회 ' + man(r.views));
+        }).join('') +
+        '</div><p class="caption" style="margin:0">회색 숫자는 조회수예요. 숏폼은 조회수를 세는 방식이 달라 일반 영상과 따로 비교해요.</p></section>';
+    }
+
+    if (!videos.length) {
+      html += '<div class="empty"><div class="empty-title">아직 영상이 없어요</div>' +
+        '<div class="caption" style="font-size:13px;line-height:19px">입력 탭에서 유튜브 링크를 넣어 분석할 영상을 추가해 보세요.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn" data-action="settings">그룹 설정</button>' +
+        '<a class="btn btn-primary" href="#input">영상 추가</a></div></div>';
+    } else {
+      if (added && hasSeed()) html += '<p class="note">직접 추가한 영상 ' + added + '개가 함께 계산돼 있어요.</p>';
+      html += '<button type="button" class="btn btn-danger" data-action="clear-all" style="width:100%">전체 삭제</button>' +
+        '<p class="note" style="margin-top:-6px">영상 ' + videos.length + '개를 모두 지우고 빈 상태에서 시작해요. 다른 그룹 영상을 처음부터 넣을 때 쓰세요.</p>';
+    }
+    html += footer() + '</section>';
+    return html;
+  }
+  function statCard(label, value, sub) {
+    return '<div class="card"><div class="label">' + label + '</div><div class="stat-value num">' + value + '</div><div class="caption stat-sub">' + sub + '</div></div>';
+  }
+  function barRow(label, color, ratio, val, sub, isShortLabel, aria) {
+    var w = Math.max(2, Math.min(100, Math.round(ratio * 100)));
+    return '<div class="bar-row" role="img" aria-label="' + esc(aria) + '">' +
+      '<span class="bar-label' + (isShortLabel ? ' short' : '') + '" aria-hidden="true">' + esc(label) + '</span>' +
+      '<div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:' + w + '%;background:' + color + '"></div></div>' +
+      '<span class="bar-val num" aria-hidden="true">' + val + '</span>' +
+      (sub ? '<span class="bar-sub num" aria-hidden="true">' + sub + '</span>' : '') +
+      '</div>';
+  }
+  function extraMembers() {
+    var seen = {};
+    return shorts().map(function (v) { return v.member; }).filter(function (m) {
+      if (!m || m === 'all' || members().indexOf(m) >= 0 || seen[m]) return false;
+      seen[m] = true; return true;
+    });
+  }
+  function discovery(reg, byRate) {
+    if (reg.length < 3) return null;
+    var topViews = reg.slice().sort(function (a, b) { return b.views - a.views; })[0];
+    var pos = byRate.indexOf(topViews) + 1;
+    if (pos <= 1) return null;
+    var r = pct(rateOf(topViews));
+    var head = '조회수 1위 ' + esc(topViews.title) + '(' + man(topViews.views) + ')';
+    if (pos === byRate.length) return head + josa(topViews.title, '이', '가') + ' 참여율은 꼴찌(' + r + ')예요.';
+    return head + '의 참여율은 ' + reg.length + '개 중 ' + pos + '위(' + r + ')예요.';
+  }
+
+  /* ---------- 입력 ---------- */
+  var inputState = freshInput();
+  function freshInput() {
+    return { url: '', status: 'idle', err: '', info: '', manual: false, vid: null, views: '', likes: '', comments: '', pub: null, source: null, name: '', nameTouched: false, type: 'behind', member: 'all' };
+  }
+  function inputReady(s) { return s.status === 'done' || s.manual; }
+  function draftVideo(s) {
+    var v = { views: parseNum(s.views), likes: parseNum(s.likes), comments: parseNum(s.comments), type: s.type };
+    return v.views && v.likes !== null && v.comments !== null ? v : null;
+  }
+
+  function renderInput() {
+    var s = inputState;
+    var html = '<section class="screen" aria-labelledby="input-title">' +
+      '<div class="head-back"><a class="back" href="#home" aria-label="홈으로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>' +
+      '<h1 class="display" id="input-title">영상 추가</h1></div>' +
+      '<form class="field" data-form="analyze" novalidate>' +
+        '<label class="label" for="vurl">유튜브 영상 링크</label>' +
+        '<div class="url-row"><input class="input" id="vurl" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/..." value="' + esc(s.url) + '">' +
+        '<button class="btn btn-primary" type="submit"' + (s.status === 'loading' ? ' disabled' : '') + '>' + (s.status === 'loading' ? '가져오는 중' : '분석하기') + '</button></div>' +
+        '<span class="caption">링크를 넣으면 조회수, 좋아요, 댓글 수를 자동으로 가져와요.</span>' +
+      '</form>';
+
+    if (s.err) html += '<div class="alert" role="alert">' + esc(s.err) + '</div>';
+    if (s.info) html += '<div class="info" role="status">' + esc(s.info) + '</div>';
+
+    if (!inputReady(s)) {
+      html += '<div class="empty"><div class="empty-title">링크를 넣고 분석하기를 눌러 주세요</div>' +
+        '<div class="caption" style="font-size:13px;line-height:19px">숫자를 직접 입력할 필요 없어요. 분석이 끝나면 종류와 출연 멤버만 고르면 돼요.</div>' +
+        '<button class="btn-text muted" type="button" data-action="manual">링크 없이 숫자 직접 넣기</button></div>';
+    } else {
+      html += '<div id="result-box">' + resultBox(s) + '</div>' +
+        '<div class="field"><label class="label" for="cname">앱에 표시할 제목</label>' +
+        '<input class="input" id="cname" name="name" autocomplete="off" maxlength="80" placeholder="예: 타이틀곡 MV 메이킹 필름" value="' + esc(s.name) + '"></div>' +
+        '<div class="field"><span class="label" id="type-lbl">콘텐츠 종류</span><div class="chips" role="group" aria-labelledby="type-lbl">' +
+          INPUT_TYPES.map(function (t) {
+            return '<button type="button" class="chip" data-action="pick-type" data-value="' + t + '" aria-pressed="' + (s.type === t) + '"><span class="dot" style="background:' + TYPES[t].color + '"></span>' + TYPES[t].label + '</button>';
+          }).join('') +
+        '</div></div>' +
+        '<div class="field"><span class="label" id="mem-lbl">출연 멤버</span><div class="chips" role="group" aria-labelledby="mem-lbl">' +
+          ['all'].concat(members()).map(function (m) {
+            return '<button type="button" class="chip" data-action="pick-member" data-value="' + esc(m) + '" aria-pressed="' + (s.member === m) + '">' + esc(memberLabel(m)) + '</button>';
+          }).join('') +
+        '</div></div>' +
+        '<button class="btn btn-primary btn-block" type="button" data-action="save">저장하고 순위 보기</button>';
+    }
+    html += footer() + '</section>';
+    return html;
+  }
+
+  function resultBox(s) {
+    var draft = draftVideo(s);
+    var r = draft ? rateOf(draft) : null;
+    var short = s.type === 'member';
+    var peers = videos.filter(function (v) { return isShort(v) === short && !(s.vid && v.vid === s.vid); });
+    var avg = avgRate(peers);
+    var rank = r === null ? null : peers.filter(function (v) { return rateOf(v) > r; }).length + 1;
+    var fmtName = short ? '숏폼' : '일반 영상';
+
+    var tag = s.manual
+      ? '<span class="tag tag-muted">직접 입력</span>'
+      : (s.source === 'example' ? '<span class="tag tag-muted">예시 숫자</span>' : '<span class="tag tag-green">자동 입력됨</span>');
+
+    var cells = [['views', '조회수'], ['likes', '좋아요'], ['comments', '댓글']].map(function (f) {
+      if (s.manual) {
+        return '<label class="mini"><span class="caption">' + f[1] + '</span><input class="input num" data-num="' + f[0] + '" inputmode="numeric" autocomplete="off" value="' + esc(s[f[0]]) + '" placeholder="0"></label>';
+      }
+      return '<div class="mini"><span class="caption">' + f[1] + '</span><span class="mini-val num">' + comma(s[f[0]]) + '</span></div>';
+    }).join('');
+
+    var badge = '';
+    if (r !== null && avg !== null) {
+      var up = r >= avg;
+      badge = '<span class="badge num ' + (up ? 'badge-up' : 'badge-down') + '">' + (up ? '▲ ' : '▼ ') + fmtName + ' 평균보다 ' + Math.abs(r - avg).toFixed(1) + '%p ' + (up ? '높음' : '낮음') + '</span>';
+    }
+
+    return '<div class="result">' +
+      '<div class="result-head"><span style="font-size:13px;line-height:18px;font-weight:700">' + (s.manual ? '영상 숫자' : '유튜브에서 가져온 숫자') + '</span>' + tag + '</div>' +
+      '<div class="mini-grid">' + cells + '</div>' +
+      '<div class="big-rate-row"><span class="big-rate num" id="live-rate">' + pct(r) + '</span>' + badge + '</div>' +
+      '<div class="caption formula">참여율 = (좋아요 + 댓글) ÷ 조회수 × 100' +
+        (s.pub ? ' · ' + dotDate(s.pub) + ' 공개' : '') +
+        (rank !== null ? ' · 저장하면 지금 순위 <b>' + fmtName + ' ' + rank + '위 / ' + (peers.length + 1) + '개</b>' : '') +
+      '</div></div>';
+  }
+
+  function refreshResult() {
+    var box = document.getElementById('result-box');
+    if (!box) return;
+    // 직접 입력 중인 칸의 커서를 잃지 않도록 숫자 칸은 그대로 두고 아래쪽만 다시 그린다
+    if (inputState.manual) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = resultBox(inputState);
+      var oldRow = box.querySelector('.big-rate-row'), newRow = tmp.querySelector('.big-rate-row');
+      var oldF = box.querySelector('.formula'), newF = tmp.querySelector('.formula');
+      if (oldRow && newRow) oldRow.replaceWith(newRow);
+      if (oldF && newF) oldF.replaceWith(newF);
+    } else {
+      box.innerHTML = resultBox(inputState);
+    }
+  }
+
+  function analyze() {
+    var s = inputState;
+    var id = videoIdOf(s.url);
+    s.err = ''; s.info = '';
+    if (!id) {
+      s.err = '유튜브 영상 링크가 아니에요. youtube.com/watch?v=… 또는 youtu.be/… 링크를 넣어 주세요.';
+      s.status = 'idle'; render(); return;
+    }
+    s.status = 'loading'; s.manual = false; render();
+
+    fetch('/api/youtube?id=' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        return res.json().catch(function () { return { error: 'BAD_RESPONSE' }; }).then(function (body) { return { ok: res.ok, body: body }; });
+      })
+      .then(function (r) {
+        if (r.ok && r.body && r.body.views !== null && r.body.views !== undefined) return applyFetched(id, r.body, 'api');
+        return fallback(id, r.body && r.body.error);
+      })
+      .catch(function () { fallback(id, 'NETWORK'); });
+  }
+
+  function applyFetched(id, d, source) {
+    var s = inputState;
+    s.vid = id; s.source = source; s.status = 'done';
+    s.views = d.views; s.likes = d.likes; s.comments = d.comments; s.pub = d.pub || d.publishedAt || null;
+    if (!s.nameTouched || !s.name) s.name = d.title || '';
+    var existing = videos.filter(function (v) { return v.vid === id; })[0];
+    if (existing) {
+      s.type = existing.type; s.member = existing.member;
+      if (!s.nameTouched) s.name = existing.title;
+      s.info = '이미 순위표에 있는 영상이에요. 저장하면 숫자를 새로 고쳐요.';
+    }
+    if (d.likes === null || d.likes === undefined || d.comments === null || d.comments === undefined) {
+      s.manual = true;
+      if (d.likes === null || d.likes === undefined) s.likes = '';
+      if (d.comments === null || d.comments === undefined) s.comments = 0;
+      s.err = '이 영상은 좋아요나 댓글 수가 숨겨져 있어요. 비어 있는 칸을 직접 넣어 주세요.';
+    }
+    if (source === 'example') s.info = (s.info ? s.info + ' ' : '') + '유튜브 API 키가 아직 없어서 미리 받아 둔 예시 숫자를 보여 줘요.';
+    render();
+  }
+
+  function fallback(id, code) {
+    var s = inputState;
+    if (EXAMPLES[id] && code !== 'NOT_FOUND') return applyFetched(id, EXAMPLES[id], 'example');
+    s.status = 'idle'; s.vid = id;
+    if (code === 'NOT_FOUND') {
+      s.err = '영상을 찾을 수 없어요. 비공개이거나 삭제된 영상일 수 있어요.';
+      render(); return;
+    }
+    s.err = code === 'NO_KEY'
+      ? '유튜브 API 키가 아직 설정되지 않았어요. 아래 칸에 숫자를 직접 넣어 주세요.'
+      : '유튜브 숫자를 가져오지 못했어요. 아래 칸에 숫자를 직접 넣을 수 있어요.';
+    startManual();
+  }
+
+  function startManual() {
+    var s = inputState;
+    s.manual = true; s.source = 'manual';
+    if (s.views === null) s.views = '';
+    render();
+    var first = view.querySelector('[data-num="views"]');
+    if (first && !first.value) first.focus();
+  }
+
+  function save() {
+    var s = inputState;
+    var draft = draftVideo(s);
+    var name = String(s.name || '').trim();
+    s.err = '';
+    if (!draft) s.err = '조회수, 좋아요, 댓글 수를 모두 넣어 주세요. 조회수는 1 이상이어야 해요.';
+    else if (!name) s.err = '앱에 표시할 제목을 넣어 주세요.';
+    else if (s.type === 'member' && s.member === 'all') s.err = '멤버 필름은 출연 멤버를 한 명 골라 주세요.';
+    if (s.err) { render(); var a = view.querySelector('[role="alert"]'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+
+    var existing = s.vid ? videos.filter(function (v) { return v.vid === s.vid; })[0] : null;
+    var item = {
+      id: existing ? existing.id : uid(), title: name, type: s.type, member: s.member,
+      views: draft.views, likes: draft.likes, comments: draft.comments,
+      vid: s.vid, pub: s.pub ? String(s.pub).slice(0, 10) : null, approx: false,
+      seed: existing ? !!existing.seed : false, addedAt: new Date().toISOString()
+    };
+    if (existing) videos[videos.indexOf(existing)] = item; else videos.push(item);
+    persist();
+
+    rankState.fmt = item.type === 'member' ? 'short' : 'regular';
+    rankState.sort = 'rate'; rankState.ch = 'all'; rankState.mem = 'all';
+    rankState.flashId = item.id;
+    inputState = freshInput();
+    toast(existing ? '숫자를 새로 고쳤어요.' : '저장했어요.');
+    location.hash = '#ranking';
+  }
+
+  /* ---------- 순위표 ---------- */
+  var rankState = { fmt: 'regular', sort: 'rate', ch: 'all', mem: 'all', flashId: null };
+
+  function rankedList() {
+    var short = rankState.fmt === 'short';
+    return videos.filter(function (v) {
+      if (short) return isShort(v) && (rankState.mem === 'all' || v.member === rankState.mem);
+      return !isShort(v) && (rankState.ch === 'all' || v.type === rankState.ch);
+    }).sort(function (a, b) {
+      return rankState.sort === 'rate' ? rateOf(b) - rateOf(a) : b.views - a.views;
+    });
+  }
+
+  function renderRanking() {
+    var st = rankState, short = st.fmt === 'short';
+    var byRate = st.sort === 'rate';
+    var list = rankedList();
+    var regN = regular().length, shN = shorts().length;
+    var avg = avgRate(short ? shorts() : regular());
+
+    var chip = function (action, value, on, label, dot) {
+      return '<button type="button" class="chip" data-action="' + action + '" data-value="' + esc(value) + '" aria-pressed="' + on + '">' +
+        (dot ? '<span class="dot" style="background:' + dot + '"></span>' : '') + esc(label) + '</button>';
+    };
+
+    var html = '<section class="screen" aria-labelledby="rank-title">' +
+      '<div class="rank-head"><h1 class="display" id="rank-title">성과 순위표</h1><a class="add-pill" href="#input">+ 추가</a></div>' +
+      '<div class="seg" role="group" aria-label="영상 형식">' +
+        '<button type="button" data-action="fmt" data-value="regular" aria-pressed="' + !short + '">일반 영상 ' + regN + '</button>' +
+        '<button type="button" data-action="fmt" data-value="short" aria-pressed="' + short + '">숏폼 · 멤버 ' + shN + '</button>' +
+      '</div>' +
+      '<div class="scroller" role="group" aria-label="정렬과 필터">' +
+        chip('sort', 'rate', byRate, '참여율순') + chip('sort', 'views', !byRate, '조회수순') +
+        '<span class="divider" aria-hidden="true"></span>';
+    if (short) {
+      html += ['all'].concat(members(), extraMembers()).map(function (m) { return chip('mem', m, st.mem === m, memberLabel(m)); }).join('');
+    } else {
+      html += [['all', '전체']].concat(REGULAR_TYPES.map(function (t) { return [t, TYPES[t].label]; })).map(function (o) {
+        return chip('ch', o[0], st.ch === o[0], o[1], o[0] === 'all' ? null : TYPES[o[0]].color);
+      }).join('');
+    }
+    html += '</div>' +
+      '<div class="caption">' + (short ? '숏폼' : '일반 영상') + ' 평균 참여율 ' + pct(avg) + ' · 옆으로 밀면 필터가 더 있어요</div>';
+
+    if (!list.length) {
+      html += '<div class="empty"><div class="empty-title">조건에 맞는 영상이 없어요</div><a class="btn-text" href="#input">영상 추가하기</a></div>';
+    } else {
+      html += '<ol class="rank-list" style="list-style:none;margin:0;padding:0">' + list.map(function (v, i) {
+        var r = rateOf(v);
+        var medal = i < 3 ? 'medal-' + (i + 1) : 'medal-n';
+        var meta = (short ? memberLabel(v.member) : TYPES[v.type].label) + ' · ' + (byRate ? '조회 ' + man(v.views) : '참여율 ' + pct(r));
+        return '<li><button type="button" class="rank-row' + (i === 0 ? ' top' : '') + (v.id === st.flashId ? ' flash' : '') + '" data-action="open" data-id="' + esc(v.id) + '">' +
+          '<span class="medal num ' + medal + '" aria-label="' + (i + 1) + '위">' + (i + 1) + '</span>' +
+          '<span class="rank-main"><span class="rank-name" style="display:block">' + esc(v.title) + (v.seed ? '' : '<span class="new-tag">추가</span>') + '</span>' +
+          '<span class="rank-meta num"><span class="dot" style="background:' + TYPES[v.type].color + '"></span>' + esc(meta) + '</span></span>' +
+          '<span class="rank-val num"><span class="rank-main-val' + (byRate ? ' green' : '') + '" style="display:block">' + (byRate ? pct(r) : man(v.views)) + '</span>' +
+          '<span class="caption" style="display:block">' + (byRate ? '참여율' : '조회수') + '</span></span>' +
+          '</button></li>';
+      }).join('') + '</ol>';
+    }
+
+    html += '<p class="note">' + (hasSeed() ? DATA_ASOF + ' 기준 · ' : '') + '숏폼은 조회수를 세는 방식이 달라 일반 영상과 따로 순위를 매겨요. 영상을 누르면 자세한 숫자가 나와요.</p>' +
+      '<button type="button" class="btn-text muted" data-action="reset">처음 데이터로 되돌리기</button>' +
+      footer() + '</section>';
+    return html;
+  }
+
+  function openSheet(id) {
+    var v = videos.filter(function (x) { return x.id === id; })[0];
+    if (!v) return;
+    var short = isShort(v);
+    var peers = videos.filter(function (x) { return isShort(x) === short; }).sort(function (a, b) { return rateOf(b) - rateOf(a); });
+    var pos = peers.indexOf(v) + 1;
+    var kv = function (label, value) { return '<div class="mini"><span class="caption">' + label + '</span><span class="mini-val num">' + value + '</span></div>'; };
+    sheet.innerHTML = '<div class="sheet-body">' +
+      '<span class="grabber" aria-hidden="true"></span>' +
+      '<div class="rank-meta"><span class="dot" style="background:' + TYPES[v.type].color + '"></span>' + TYPES[v.type].label + ' · ' + esc(memberLabel(v.member)) + '</div>' +
+      '<h2 class="sheet-title" id="sheet-title">' + esc(v.title) + '</h2>' +
+      '<div class="big-rate-row"><span class="big-rate num">' + pct(rateOf(v)) + '</span><span class="caption">' + (short ? '숏폼' : '일반 영상') + ' 참여율 ' + pos + '위 / ' + peers.length + '개</span></div>' +
+      '<div class="kv">' + kv('조회수', comma(v.views)) + kv('좋아요', comma(v.likes)) + kv('댓글', (v.approx ? '≈' : '') + comma(v.comments)) + kv('공개일', v.pub ? dotDate(v.pub) : '-') + '</div>' +
+      (v.approx ? '<p class="note">≈ 표시는 유튜브가 반올림해 보여 준 근삿값이에요.</p>' : '') +
+      (!v.seed && v.vid ? '<a class="btn-text" href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.vid) + '" target="_blank" rel="noopener">유튜브에서 보기 ↗</a>' : '') +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn btn-danger" data-action="delete" data-id="' + esc(v.id) + '">삭제하기</button>' +
+        '<button type="button" class="btn btn-primary" data-action="close-sheet">닫기</button>' +
+      '</div></div>';
+    if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', '');
+  }
+  /* 그룹 설정 창 */
+  var draft = null;
+  function openSettings() {
+    draft = { agency: settings.agency, group: settings.group, short: settings.short, members: settings.members.slice(), err: '' };
+    renderSettings();
+    if (!sheet.open) { if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', ''); }
+  }
+  function renderSettings() {
+    var d = draft;
+    sheet.innerHTML = '<form class="sheet-body" data-form="settings" novalidate>' +
+      '<span class="grabber" aria-hidden="true"></span>' +
+      '<h2 class="sheet-title" id="sheet-title">그룹 설정</h2>' +
+      '<p class="note">다른 그룹을 분석하려면 이름과 멤버를 바꾸세요. 기존 영상은 홈의 전체 삭제로 지울 수 있어요.</p>' +
+      '<div class="field"><label class="label" for="set-group">그룹 이름</label>' +
+        '<input class="input" id="set-group" maxlength="30" autocomplete="off" placeholder="예: GO MONSTER GOT" value="' + esc(d.group) + '"></div>' +
+      '<div class="field"><label class="label" for="set-short">화면 제목에 쓸 짧은 이름 (선택)</label>' +
+        '<input class="input" id="set-short" maxlength="12" autocomplete="off" placeholder="예: GMG" value="' + esc(d.short) + '">' +
+        '<span class="caption">비워 두면 그룹 이름을 써요.</span></div>' +
+      '<div class="field"><label class="label" for="set-agency">소속사 (선택)</label>' +
+        '<input class="input" id="set-agency" maxlength="30" autocomplete="off" value="' + esc(d.agency) + '"></div>' +
+      '<div class="field"><span class="label" id="set-mem-lbl">멤버 ' + d.members.length + '명</span>' +
+        (d.members.length
+          ? '<div class="chips" role="group" aria-labelledby="set-mem-lbl">' + d.members.map(function (m, i) {
+              return '<button type="button" class="chip" data-action="rm-member" data-value="' + i + '" aria-label="' + esc(m) + ' 빼기">' + esc(m) + ' <span aria-hidden="true">×</span></button>';
+            }).join('') + '</div>'
+          : '<span class="caption">아직 멤버가 없어요.</span>') +
+        '<div class="url-row"><input class="input" id="set-member" maxlength="15" autocomplete="off" placeholder="멤버 이름" aria-label="추가할 멤버 이름">' +
+        '<button type="button" class="btn" data-action="add-member">추가</button></div>' +
+        '<span class="caption">멤버를 빼도 이미 저장한 영상은 그대로 남아요.</span></div>' +
+      (d.err ? '<div class="alert" role="alert">' + esc(d.err) + '</div>' : '') +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-action="close-sheet">취소</button>' +
+        '<button type="submit" class="btn btn-primary">저장하기</button>' +
+      '</div></form>';
+  }
+  function addMember() {
+    var inp = document.getElementById('set-member');
+    var name = inp ? inp.value.trim() : '';
+    draft.err = '';
+    if (!name) { if (inp) inp.focus(); return; }
+    if (draft.members.indexOf(name) >= 0) draft.err = '"' + name + '"은(는) 이미 있어요.';
+    else if (draft.members.length >= MAX_MEMBERS) draft.err = '멤버는 ' + MAX_MEMBERS + '명까지 넣을 수 있어요.';
+    else draft.members.push(name);
+    renderSettings();
+    var again = document.getElementById('set-member');
+    if (again) { if (draft.err) again.value = name; again.focus(); }
+  }
+  function saveSettingsForm() {
+    var group = draft.group.trim();
+    if (!group) { draft.err = '그룹 이름을 넣어 주세요.'; renderSettings(); document.getElementById('set-group').focus(); return; }
+    var pending = document.getElementById('set-member');
+    // 멤버 칸에 적어 두고 추가를 안 누른 이름도 함께 저장 (이미 있는 이름이면 무시)
+    if (pending && pending.value.trim() && draft.members.indexOf(pending.value.trim()) < 0) { addMember(); if (draft.err) return; }
+    settings = { agency: draft.agency.trim(), group: group, short: draft.short.trim(), members: draft.members.slice() };
+    saveSettings();
+    if (inputState.member !== 'all' && members().indexOf(inputState.member) < 0) inputState.member = 'all';
+    closeSheet(); lastRoute = null; render(); toast('그룹 설정을 바꿨어요.');
+  }
+
+  function closeSheet() { if (sheet.open) { if (typeof sheet.close === 'function') sheet.close(); else sheet.removeAttribute('open'); } }
+
+  /* ---------- 라우팅과 이벤트 ---------- */
+  var ROUTES = { home: renderHome, input: renderInput, ranking: renderRanking };
+  var lastRoute = null;
+  function currentRoute() {
+    var r = (location.hash || '#home').slice(1);
+    return ROUTES[r] ? r : 'home';
+  }
+  function render() {
+    var route = currentRoute();
+    view.innerHTML = ROUTES[route]();
+    document.querySelectorAll('.tabbar a').forEach(function (a) {
+      if (a.getAttribute('data-tab') === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    if (route !== lastRoute) {
+      window.scrollTo(0, 0);
+      var titles = { home: '히트체크 · ' + groupTitle() + ' 유튜브 홍보 성과', input: '영상 추가 · 히트체크', ranking: '성과 순위표 · 히트체크' };
+      document.title = titles[route];
+      if (lastRoute !== null) view.focus({ preventScroll: true });
+      lastRoute = route;
+    }
+    if (route === 'ranking' && rankState.flashId) {
+      var el = view.querySelector('.rank-row.flash');
+      if (el) el.scrollIntoView({ block: 'center' });
+      rankState.flashId = null;
+    }
+  }
+
+  window.addEventListener('hashchange', function () { closeSheet(); render(); });
+
+  document.addEventListener('submit', function (e) {
+    if (e.target.getAttribute('data-form') === 'analyze') {
+      e.preventDefault();
+      var u = e.target.querySelector('#vurl');
+      if (u) inputState.url = u.value;
+      analyze();
+    } else if (e.target.getAttribute('data-form') === 'settings') {
+      e.preventDefault();
+      saveSettingsForm();
+    }
+  });
+
+  // 멤버 이름 칸에서 Enter를 누르면 저장 대신 멤버 추가
+  document.addEventListener('keydown', function (e) {
+    if (e.target.id === 'set-member' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addMember(); }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'vurl') { inputState.url = t.value; return; }
+    if (t.id === 'cname') { inputState.name = t.value; inputState.nameTouched = true; return; }
+    if (draft && t.id === 'set-group') { draft.group = t.value; return; }
+    if (draft && t.id === 'set-short') { draft.short = t.value; return; }
+    if (draft && t.id === 'set-agency') { draft.agency = t.value; return; }
+    var f = t.getAttribute && t.getAttribute('data-num');
+    if (f) { inputState[f] = t.value; refreshResult(); }
+  });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
+    if (!btn) {
+      if (e.target === sheet) closeSheet(); // 바깥(배경) 누르면 닫기
+      return;
+    }
+    var a = btn.getAttribute('data-action'), val = btn.getAttribute('data-value');
+    switch (a) {
+      case 'manual': inputState.err = ''; startManual(); break;
+      case 'pick-type': inputState.type = val; render(); break;
+      case 'pick-member': inputState.member = val; render(); break;
+      case 'save': save(); break;
+      case 'fmt': rankState.fmt = val; rankState.ch = 'all'; rankState.mem = 'all'; render(); break;
+      case 'sort': rankState.sort = val; render(); break;
+      case 'ch': rankState.ch = val; render(); break;
+      case 'mem': rankState.mem = val; render(); break;
+      case 'open': openSheet(btn.getAttribute('data-id')); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'settings': openSettings(); break;
+      case 'add-member': addMember(); break;
+      case 'rm-member':
+        draft.members.splice(Number(val), 1); draft.err = ''; renderSettings();
+        var next = sheet.querySelector('[data-action="rm-member"]') || document.getElementById('set-member');
+        if (next) next.focus();
+        break;
+      case 'delete':
+        var id = btn.getAttribute('data-id');
+        var v = videos.filter(function (x) { return x.id === id; })[0];
+        if (v && confirm('"' + v.title + '"을(를) 순위표에서 지울까요?')) {
+          videos = videos.filter(function (x) { return x.id !== id; });
+          persist(); closeSheet(); render(); toast('지웠어요.');
+        }
+        break;
+      case 'clear-all':
+        if (confirm('영상 ' + videos.length + '개를 모두 지울까요?\n직접 추가한 영상은 되살릴 수 없어요. (기본 GMG 데이터는 순위표의 "처음 데이터로 되돌리기"로 다시 넣을 수 있어요.)')) {
+          videos = []; persist(); rankState.ch = 'all'; rankState.mem = 'all';
+          render(); toast('모두 지웠어요. 그룹 설정에서 이름과 멤버를 바꿀 수 있어요.');
+        }
+        break;
+      case 'reset':
+        if (confirm('직접 추가하거나 지운 내용을 모두 없애고 처음 15개 영상과 GMG 그룹 설정으로 되돌릴까요?')) {
+          videos = seedList(); persist(); settings = defaultSettings(); saveSettings();
+          render(); toast('처음 데이터로 되돌렸어요.');
+        }
+        break;
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
